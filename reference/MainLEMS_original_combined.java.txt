@@ -1,0 +1,1843 @@
+import java.util.Scanner;
+import java.sql.*;
+
+
+// ============================================================
+// DATABASE CONNECTION       // from here to line 400 database connection code
+// ============================================================
+
+class DatabaseConnection {
+
+    private static final String URL =
+        "jdbc:mysql://localhost:3306/lems_db";
+
+    private static final String USER = "root";
+    private static final String PASSWORD = "12345";
+
+    public static Connection getConnection() {
+
+        try {
+
+            Class.forName("com.mysql.cj.jdbc.Driver");
+
+            Connection connection =
+                DriverManager.getConnection(
+                    URL,
+                    USER,
+                    PASSWORD
+                );
+
+            System.out.println("Database connected successfully!");
+
+            return connection;
+
+        } catch (ClassNotFoundException e) {
+
+            System.out.println(
+                "MySQL JDBC Driver not found!"
+            );
+
+            System.out.println(
+                e.getMessage()
+            );
+
+            return null;
+
+        } catch (SQLException e) {
+
+            System.out.println(
+                "Database connection failed!"
+            );
+
+            System.out.println(
+                e.getMessage()
+            );
+
+            return null;
+        }
+    }
+}
+
+
+class StudentDatabase {
+
+    // Save a newly registered student into MySQL
+    static void addStudent(Student student) {
+        String sql = "INSERT INTO students(student_id, name, email, password) VALUES (?, ?, ?, ?)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, student.id);
+            ps.setString(2, student.name);
+            ps.setString(3, student.email);
+            ps.setString(4, student.password);
+            ps.executeUpdate();
+
+            System.out.println("Student saved in database.");
+
+        } catch (SQLException e) {
+            System.out.println("Student database error: " + e.getMessage());
+        }
+    }
+
+    // Load students from MySQL into the existing Student BST
+    static void loadStudents(StudentBST studentTree) {
+        String sql = "SELECT student_id, name, email, password FROM students";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Student student = new Student(
+                    rs.getString("student_id"),
+                    rs.getString("name"),
+                    rs.getString("email"),
+                    rs.getString("password")
+                );
+                studentTree.insert(student);
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Could not load students: " + e.getMessage());
+        }
+    }
+}
+
+class EquipmentDatabase { // complete....
+
+    // Save equipment added by Admin
+    static void addEquipment(Equipment equipment) {
+        String sql = "INSERT INTO equipment " +
+            "(equipment_id, name, category, total_quantity, available_quantity, " +
+            "equipment_condition, location, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, equipment.id);
+            ps.setString(2, equipment.name);
+            ps.setString(3, equipment.category);
+            ps.setInt(4, equipment.totalQuantity);
+            ps.setInt(5, equipment.availableQuantity);
+            ps.setString(6, equipment.condition);
+            ps.setString(7, equipment.location);
+            ps.setString(8, equipment.description);
+            ps.executeUpdate();
+
+            System.out.println("Equipment saved in database.");
+
+        } catch (SQLException e) {
+            System.out.println("Equipment database error: " + e.getMessage());
+        }
+    }
+
+    // Update equipment after Admin edits it or Assistant issues it
+    static void updateEquipment(Equipment equipment) {
+        String sql = "UPDATE equipment SET name=?, category=?, total_quantity=?, " +
+            "available_quantity=?, equipment_condition=?, location=?, description=? " +
+            "WHERE equipment_id=?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, equipment.name);
+            ps.setString(2, equipment.category);
+            ps.setInt(3, equipment.totalQuantity);
+            ps.setInt(4, equipment.availableQuantity);
+            ps.setString(5, equipment.condition);
+            ps.setString(6, equipment.location);
+            ps.setString(7, equipment.description);
+            ps.setInt(8, equipment.id);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Equipment update error: " + e.getMessage());
+        }
+    }
+
+    // Load equipment from MySQL into the existing AVL tree
+    static int loadEquipment(EquipmentAVL equipmentTree) {
+        int count = 0;
+        String sql = "SELECT * FROM equipment";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Equipment equipment = new Equipment(
+                    rs.getInt("equipment_id"),
+                    rs.getString("name"),
+                    rs.getString("category"),
+                    rs.getInt("total_quantity"),
+                    rs.getInt("available_quantity"),
+                    rs.getString("equipment_condition"),
+                    rs.getString("location"),
+                    rs.getString("description")
+                );
+
+                equipmentTree.insert(equipment);
+                count++;
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Could not load equipment: " + e.getMessage());
+        }
+
+        return count;
+    }
+}
+
+class BorrowRequestDatabase {
+
+    // Save a new borrowing request
+    static void addRequest(BorrowRequest request) {
+        String sql = "INSERT INTO borrow_requests " +
+            "(request_id, student_id, equipment_id, priority, status) " +
+            "VALUES (?, ?, ?, ?, ?)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, request.requestId);
+            ps.setString(2, request.student.id);
+            ps.setInt(3, request.equipment.id);
+            ps.setInt(4, request.priority);
+            ps.setString(5, request.status);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Borrow request database error: " + e.getMessage());
+        }
+    }
+
+    // Change request status when Assistant approves, rejects or issues it
+    static void updateStatus(int requestId, String status) {
+        String sql = "UPDATE borrow_requests SET status=? WHERE request_id=?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, status);
+            ps.setInt(2, requestId);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Request status update error: " + e.getMessage());
+        }
+    }
+
+    // Load requests into Student linked lists and Request Heap
+    static int loadRequests(StudentBST studentTree,
+                             EquipmentAVL equipmentTree,
+                             RequestHeap requestHeap) {
+
+        int highestRequestId = 1000;
+        String sql = "SELECT request_id, student_id, equipment_id, priority, status " +
+                     "FROM borrow_requests ORDER BY request_id";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                int requestId = rs.getInt("request_id");
+                String studentId = rs.getString("student_id");
+                int equipmentId = rs.getInt("equipment_id");
+
+                Student student = studentTree.search(studentId);
+                Equipment equipment = equipmentTree.searchByID(equipmentId);
+
+                if (student != null && equipment != null) {
+                    BorrowRequest request = new BorrowRequest(
+                        requestId,
+                        rs.getInt("priority"),
+                        student,
+                        equipment
+                    );
+
+                    request.status = rs.getString("status");
+                    student.requests.add(request);
+                    requestHeap.insert(request);
+
+                    if (requestId > highestRequestId) {
+                        highestRequestId = requestId;
+                    }
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Could not load borrowing requests: " + e.getMessage());
+        }
+
+        return highestRequestId;
+    }
+}
+
+class PenaltyDatabase {
+
+    // Save a penalty when a penalty is created by the Assistant
+    static void addPenalty(String studentId, double amount, String reason) {
+        String sql = "INSERT INTO penalties(student_id, amount, reason, status) " +
+                     "VALUES (?, ?, ?, 'PENDING')";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, studentId);
+            ps.setDouble(2, amount);
+            ps.setString(3, reason);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Penalty database error: " + e.getMessage());
+        }
+    }
+
+    // Load penalties into each student's existing PenaltyList
+    static void loadPenalties(StudentBST studentTree) {
+        String sql = "SELECT student_id, amount, reason FROM penalties";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Student student = studentTree.search(rs.getString("student_id"));
+
+                if (student != null) {
+                    student.penalties.add(
+                        rs.getDouble("amount"),
+                        rs.getString("reason")
+                    );
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Could not load penalties: " + e.getMessage());
+        }
+    }
+}
+
+class RequestHistoryDatabase {
+
+    // Save request action history
+    static void addHistory(int requestId,
+                           String action,
+                           String reason,
+                           String performedBy) {
+
+        String sql = "INSERT INTO request_history " +
+                     "(request_id, action, reason, performed_by) " +
+                     "VALUES (?, ?, ?, ?)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, requestId);
+            ps.setString(2, action);
+            ps.setString(3, reason);
+            ps.setString(4, performedBy);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Request history database error: " + e.getMessage());
+        }
+    }
+}
+
+class ActivityDatabase {
+
+    // Save Assistant/Admin activity permanently
+    static void addActivity(String activity, String performedBy) {
+        String sql = "INSERT INTO activity_history(activity, performed_by) VALUES (?, ?)";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, activity);
+            ps.setString(2, performedBy);
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Activity database error: " + e.getMessage());
+        }
+    }
+
+    // Display saved activity history from MySQL
+    static void displayActivityHistory() {
+        String sql = "SELECT activity, performed_by, activity_date " +
+                     "FROM activity_history ORDER BY activity_id";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            System.out.println("\n===== DATABASE ACTIVITY HISTORY =====");
+
+            boolean found = false;
+            int number = 1;
+
+            while (rs.next()) {
+                found = true;
+                System.out.println(number + ". " + rs.getString("activity"));
+                System.out.println("   By: " + rs.getString("performed_by"));
+                System.out.println("   Date: " + rs.getTimestamp("activity_date"));
+                number++;
+            }
+
+            if (!found) {
+                System.out.println("No activity found in database.");
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Could not load activity history: " + e.getMessage());
+        }
+    }
+}
+
+
+class BorrowRequest { // class 01
+    int requestId;
+    int priority;
+    Student student;
+    Equipment equipment;
+    String status;
+    BorrowRequest(
+        int requestId,
+        int priority,
+        Student student,
+        Equipment equipment
+    ) {
+        this.requestId = requestId;
+        this.priority = priority;
+        this.student = student;
+        this.equipment = equipment;
+        this.status = "PENDING";
+    }
+    void display() {
+        System.out.println("\nRequest ID: " + requestId);
+        System.out.println("Student ID: " + student.id);
+        System.out.println("Student Name: " + student.name);
+        System.out.println("Equipment ID: " + equipment.id);
+        System.out.println("Equipment Name: " + equipment.name);
+        System.out.println("Priority: " + priority);
+        System.out.println("Status: " + status);
+    }
+}                                                                                                                                                              
+class Equipment {  // class 02
+    int id;
+    String name;
+    String category;
+    int totalQuantity;
+    int availableQuantity;
+    String condition;
+    String location;
+    String description;
+    Equipment(
+        int id,
+        String name,
+        String category,
+        int totalQuantity,
+        int availableQuantity,
+        String condition,
+        String location,
+        String description
+    ) {
+        this.id = id;
+        this.name = name;
+        this.category = category;
+        this.totalQuantity = totalQuantity;
+        this.availableQuantity = availableQuantity;
+        this.condition = condition;
+        this.location = location;
+        this.description = description;
+    }
+    boolean isIssuable() {
+        return condition.equalsIgnoreCase("NEW")
+            || condition.equalsIgnoreCase("EXCELLENT")
+            || condition.equalsIgnoreCase("GOOD")
+            || condition.equalsIgnoreCase("FAIR");
+    }
+    void display() {
+        System.out.println("\n===== EQUIPMENT DETAILS =====");
+        System.out.println("Equipment ID: " + id);
+        System.out.println("Name: " + name);
+        System.out.println("Category: " + category);
+        System.out.println("Total Quantity: " + totalQuantity);
+        System.out.println("Available Quantity: " + availableQuantity);
+        System.out.println("Condition: " + condition);
+        System.out.println("Location: " + location);
+        System.out.println("Description: " + description);
+    }
+}                                                                                                                                                              
+class EquipmentAVL {  // class 03
+    EquipmentNode root;
+    int height(EquipmentNode node) {
+        if (node == null) {
+            return 0;
+        }
+        return node.height;
+    }
+    int getBalance(EquipmentNode node) {
+        if (node == null) {
+            return 0;
+        }
+        return height(node.left) - height(node.right);
+    }
+    int max(int a, int b) {
+        return (a > b) ? a : b;
+    }
+    EquipmentNode rightRotate(EquipmentNode y) {
+        EquipmentNode x = y.left;
+        EquipmentNode T2 = x.right;
+        x.right = y;
+        y.left = T2;
+        y.height = 1 + max(height(y.left), height(y.right));
+        x.height = 1 + max(height(x.left), height(x.right));
+        return x;
+    }
+    EquipmentNode leftRotate(EquipmentNode x) {
+        EquipmentNode y = x.right;
+        EquipmentNode T2 = y.left;
+        y.left = x;
+        x.right = T2;
+        x.height = 1 + max(height(x.left), height(x.right));
+        y.height = 1 + max(height(y.left), height(y.right));
+        return y;
+    }
+    void insert(Equipment equipment) {
+        root = insertRecursive(root, equipment);
+    }
+    EquipmentNode insertRecursive(
+        EquipmentNode node,
+        Equipment equipment
+    ) {
+        if (node == null) {
+            return new EquipmentNode(equipment);
+        }
+        if (equipment.id < node.data.id) {
+            node.left = insertRecursive(node.left, equipment);
+        } else if (equipment.id > node.data.id) {
+            node.right = insertRecursive(node.right, equipment);
+        } else {
+            return node;
+        }
+        node.height = 1 + max(height(node.left), height(node.right));
+
+        int balance = getBalance(node);
+        // LL Case
+        if (balance > 1 && equipment.id < node.left.data.id) {
+            return rightRotate(node);
+        }
+        // RR Case
+        if (balance < -1 && equipment.id > node.right.data.id) {
+            return leftRotate(node);
+        }
+        // LR Case
+        if (balance > 1 && equipment.id > node.left.data.id) {
+            node.left = leftRotate(node.left);
+            return rightRotate(node);
+        }
+        // RL Case
+        if (balance < -1 && equipment.id < node.right.data.id) {
+            node.right = rightRotate(node.right);
+            return leftRotate(node);
+        }
+        return node;
+    }
+    Equipment searchByID(int id) {
+        return searchByIDRecursive(root, id);
+    }
+    Equipment searchByIDRecursive(EquipmentNode node, int id) {
+        if (node == null) {
+            return null;
+        }
+        if (node.data.id == id) {
+            return node.data;
+        }
+        if (id < node.data.id) {
+            return searchByIDRecursive(node.left, id);
+        }
+        return searchByIDRecursive(node.right, id);
+    }
+    boolean searchByName(String name) {
+        return searchByNameRecursive(root, name);
+    }
+    boolean searchByNameRecursive(EquipmentNode node, String name) {
+        if (node == null) {
+            return false;
+        }
+        boolean found = false;
+        if (node.data.name.equalsIgnoreCase(name)) {
+            node.data.display();
+            found = true;
+        }
+        boolean left = searchByNameRecursive(node.left, name);
+        boolean right = searchByNameRecursive(node.right, name);
+
+        return found || left || right;
+    }
+    void displayAvailable() {
+        System.out.println("\n===== AVAILABLE EQUIPMENT =====");
+        boolean found = displayAvailableRecursive(root);
+        if (!found) {
+            System.out.println("No available equipment found!");
+        }
+    }
+    boolean displayAvailableRecursive(EquipmentNode node) {
+        if (node == null) {
+            return false;
+        }
+        boolean found = false;
+        if (node.data.availableQuantity > 0 && node.data.isIssuable()) {
+            node.data.display();
+            found = true;
+        }
+        boolean left = displayAvailableRecursive(node.left);
+        boolean right = displayAvailableRecursive(node.right);
+        return found || left || right;
+    }
+}
+class RequestHeap {  // class 04
+    HeapNode root;
+    int size;
+    RequestHeap() {
+        root = null;
+        size = 0;
+    }
+    HeapNode getNode(int index) {
+        if (index < 1 || root == null) {
+            return null;
+        }
+        HeapNode current = root;
+        int highestBit = Integer.highestOneBit(index);
+        highestBit = highestBit >> 1;
+        while (highestBit > 0 && current != null) {
+            if ((index & highestBit) == 0) {
+                current = current.left;
+            } else {
+                current = current.right;
+            }
+            highestBit = highestBit >> 1;
+        }
+        return current;
+    }
+    boolean hasHigherPriority(BorrowRequest first, BorrowRequest second) {
+        if (first.priority != second.priority) {
+            return first.priority > second.priority;
+        }
+        return first.requestId < second.requestId;
+    }
+    void insert(BorrowRequest request) {
+        HeapNode newNode = new HeapNode(request);
+        size++;
+        if (root == null) {
+            root = newNode;
+            return;
+        }
+        HeapNode parent = getNode(size / 2);
+        newNode.parent = parent;
+        if (size % 2 == 0) {
+            parent.left = newNode;
+        } else {
+            parent.right = newNode;
+        }
+        heapifyUp(newNode);
+    }
+    void heapifyUp(HeapNode node) {
+        while (node.parent != null
+            && hasHigherPriority(node.data, node.parent.data)) {
+            BorrowRequest temp = node.data;
+            node.data = node.parent.data;
+            node.parent.data = temp;
+            node = node.parent;
+        }
+    }
+    BorrowRequest peek() {
+        if (root == null) {
+            return null;
+        }
+        return root.data;
+    }
+    BorrowRequest removeMax() {
+        if (root == null) {
+            return null;
+        }
+        BorrowRequest max = root.data;
+        if (size == 1) {
+            root = null;
+            size = 0;
+            return max;
+        }
+        HeapNode lastNode = getNode(size);
+        root.data = lastNode.data;
+        HeapNode parent = lastNode.parent;
+        if (parent.left == lastNode) {
+            parent.left = null;
+        } else {
+            parent.right = null;
+        }
+        size--;
+        heapifyDown(root);
+        return max;
+    }
+    void heapifyDown(HeapNode node) {
+        while (node != null) {
+            HeapNode highest = node;
+            if (node.left != null
+                && hasHigherPriority(node.left.data, highest.data)) {
+                highest = node.left;
+            }
+            if (node.right != null
+                && hasHigherPriority(node.right.data, highest.data)) {
+                highest = node.right;
+            }
+            if (highest == node) {
+                break;
+            }
+            BorrowRequest temp = node.data;
+            node.data = highest.data;
+            highest.data = temp;
+            node = highest;
+        }
+    }
+    void displayAll() {
+        if (root == null) {
+            System.out.println("No requests in Heap!");
+            return;
+        }
+        displayLevel(root, 1);
+    }
+    void displayLevel(HeapNode node, int level) {
+        if (node == null) {
+            return;
+        }
+        System.out.println(
+            "Level " + level
+            + " | Request ID: " + node.data.requestId
+            + " | Priority: " + node.data.priority
+        );
+        displayLevel(node.left, level + 1);
+        displayLevel(node.right, level + 1);
+    }
+    int height(HeapNode node) {
+        if (node == null) {
+            return 0;
+        }
+        int leftHeight = height(node.left);
+        int rightHeight = height(node.right);
+        return 1 + Math.max(leftHeight, rightHeight);
+    }
+}
+public class MainLEMS{
+    static Scanner input = new Scanner(System.in);
+    static EquipmentAVL equipmentTree = new EquipmentAVL();
+    static StudentBST studentTree = new StudentBST();
+    static RequestHeap requestHeap = new RequestHeap();
+    static int requestCounter = 1001;
+
+    
+    public static void main(String[] args) {
+
+    // Load data from MySQL database
+    StudentDatabase.loadStudents(studentTree);
+
+    EquipmentDatabase.loadEquipment(equipmentTree);
+
+    BorrowRequestDatabase.loadRequests(
+        studentTree,
+        equipmentTree,
+        requestHeap
+    );
+
+    PenaltyDatabase.loadPenalties(studentTree);
+
+    while (true) {
+
+            System.out.println("\n===== LABORATORY EQUIPMENT MANAGEMENT SYSTEM =====");
+            System.out.println("1. Student Login");
+            System.out.println("2. Student Registration");
+            System.out.println("3. Lab Assistant Portal");
+            System.out.println("4. Admin Portal");
+            System.out.println("5. Exit");
+            System.out.print("Enter choice: ");
+            int choice = readInteger();
+            switch (choice) {
+                case 1:
+                    login();
+                    break;
+                case 2:
+                    registerStudent();
+                    break;
+                case 3:
+                    LabAssistantPortal labAssistant = new LabAssistantPortal(
+                        equipmentTree, requestHeap, input
+                    );
+                    labAssistant.run();
+                    break;
+
+                case 4:
+                    AdminPortal admin = new AdminPortal(
+                       equipmentTree,
+                       studentTree,
+                       requestHeap,
+                       input
+                   );
+
+                   admin.run();
+                   break;
+                        
+                case 5:
+                    System.out.println("Thank you for using LEMS!");
+                    return;
+                default:
+                    System.out.println("Invalid choice!");
+            }
+        }
+    }
+// i use this dummy methord for the searching and of equipment make this in admin (safdar`s part ) so that these equipment are entered by the admin.
+    static int readInteger() {
+        while (!input.hasNextInt()) {
+            System.out.print("Enter a valid number: ");
+            input.nextLine();
+        }
+
+        int value = input.nextInt();
+        input.nextLine();
+        return value;
+    }
+    static void loadSampleEquipment() {
+        equipmentTree.insert(new Equipment(
+            101, "Laptop", "Computer",
+            10, 8, "GOOD",
+            "Computer Laboratory", "Dell laboratory laptop"
+        ));
+        equipmentTree.insert(new Equipment(
+            102, "Keyboard", "Computer Accessories",
+            20, 15, "EXCELLENT",
+            "Computer Laboratory", "USB keyboard"
+        ));
+        equipmentTree.insert(new Equipment(
+            103, "Mouse", "Computer Accessories",
+            20, 18, "GOOD",
+            "Computer Laboratory", "USB mouse"
+        ));
+        equipmentTree.insert(new Equipment(
+            104, "Monitor", "Computer",
+            10, 6, "FAIR",
+            "Computer Laboratory", "LCD monitor"
+        ));
+        equipmentTree.insert(new Equipment(
+            105, "Projector", "Presentation",
+            5, 3, "GOOD",
+            "Multimedia Laboratory", "Multimedia projector"
+        ));
+        equipmentTree.insert(new Equipment(
+            106, "Arduino", "Electronics",
+            15, 12, "EXCELLENT",
+            "Electronics Laboratory", "Arduino development board"
+        ));
+        equipmentTree.insert(new Equipment(
+            107, "Oscilloscope", "Electronics",
+            3, 0, "UNDER_MAINTENANCE",
+            "Electronics Laboratory", "Digital oscilloscope"
+        ));
+    }
+    static void registerStudent() {
+        System.out.println("\n===== STUDENT REGISTRATION =====");
+        System.out.print("Enter Student ID (000-00-0000): ");
+        String id = input.nextLine().trim();
+        if (!isValidStudentID(id)) {
+            System.out.println("Invalid Student ID format!");
+            System.out.println("Required format: 000-00-0000");
+            return;
+        }
+        if (studentTree.search(id) != null) {
+            System.out.println("Student ID already registered!");
+            return;
+        }
+        System.out.print("Enter Student Name: ");
+        String name = input.nextLine().trim();
+        if (name.isEmpty()) {
+            System.out.println("Name cannot be empty!");
+            return;
+        }
+        System.out.print("Enter University Email: ");
+        String email = input.nextLine().trim();
+        if (!isValidUniversityEmail(email)) {
+            System.out.println("Invalid university email!");
+            System.out.println("Only @iba-suk.edu.pk emails are accepted.");
+            return;
+        }
+        if (!verifyStudentInCMS(id)) {
+            System.out.println("Student not found in University CMS!");
+            return;
+        }
+        System.out.print("Create Password: ");
+        String password = input.nextLine();
+        if (password.isEmpty()) {
+            System.out.println("Password cannot be empty!");
+            return;
+        }
+        //=======change 02 =======
+        Student student = new Student(id, name, email, password);
+        studentTree.insert(student);
+            // Save student in MySQL database
+        StudentDatabase.addStudent(student);
+
+        System.out.println("\nRegistration successful!");
+        System.out.println("You can now login to your account.");
+    }
+    static boolean isValidStudentID(String id) {
+        return id.matches("\\d{3}-\\d{2}-\\d{4}");
+    }
+    static boolean isValidUniversityEmail(String email) {
+        return email.matches(
+            "^[A-Za-z0-9._%+-]+@iba-suk\\.edu\\.pk$"
+        );
+    }
+    static boolean verifyStudentInCMS(String studentID) {
+        /*
+         * FUTURE CMS INTEGRATION:
+         *
+         * This method will connect to the official
+         * Sukkur IBA University CMS.
+         *
+         * 1. Send the student ID to the authorized CMS API.
+         * 2. Search for the student record.
+         * 3. Verify that the student exists and is active.
+         * 4. Return true if the student is verified.
+         * 5. Return false if the student does not exist.
+         *
+         * Actual verification requires authorized CMS
+         * API access or an official university integration.
+         */
+        return true; // Temporary placeholder for testing.
+    }
+    static void login() {
+        System.out.println("\n===== STUDENT LOGIN =====");
+        System.out.print("Enter Student ID: ");
+        String id = input.nextLine().trim();
+        System.out.print("Enter Password: ");
+        String password = input.nextLine();
+        Student student = studentTree.search(id);
+        if (student == null || !student.password.equals(password)) {
+            System.out.println("Invalid Student ID or Password!");
+            return;
+        }
+        System.out.println("\nLogin successful!");
+        studentPortal(student);
+    }
+    static void studentPortal(Student student) {
+        while (true) {
+            System.out.println("\n===== STUDENT PORTAL =====");
+            System.out.println("1. Search Equipment by ID");
+            System.out.println("2. Search Equipment by Name");
+            System.out.println("3. Display All Available Equipment");
+            System.out.println("4. Send a Borrowing Request");
+            System.out.println("5. View Pending Requests");
+            System.out.println("6. View Approved Requests");
+            System.out.println("7. View Currently Borrowed Equipment");
+            System.out.println("8. View Returned Equipment");
+            System.out.println("9. View Penalties");
+            System.out.println("10. View Personal Profile");
+            System.out.println("11. Exit the Portal");
+            System.out.print("Enter choice: ");
+            int choice = readInteger();
+            switch (choice) {
+                case 1:
+                    searchEquipmentByID();
+                    break;
+                case 2:
+                    searchEquipmentByName();
+                    break;
+                case 3:
+                    equipmentTree.displayAvailable();
+                    break;
+                case 4:
+                    sendBorrowingRequest(student);
+                    break;
+                case 5:
+                    student.requests.displayStatus("PENDING");
+                    break;
+                case 6:
+                    student.requests.displayStatus("APPROVED");
+                    break;
+                case 7:
+                    student.requests.displayStatus("BORROWED");
+                    break;
+                case 8:
+                    student.requests.displayStatus("RETURNED");
+                    break;
+                case 9:
+                    student.penalties.display();
+                    break;
+                case 10:
+                    student.displayProfile();
+                    break;
+                case 11:
+                    System.out.println("Exiting Student Portal...");
+                    return;
+                default:
+                    System.out.println("Invalid choice!");
+            }
+        }
+    }
+    static void searchEquipmentByID() {
+        System.out.print("Enter Equipment ID: ");
+        int id = readInteger();
+        Equipment equipment = equipmentTree.searchByID(id);
+        if (equipment == null) {
+            System.out.println("Equipment not found!");
+        } else {
+            equipment.display();
+        }
+    }
+    static void searchEquipmentByName() {
+        System.out.print("Enter Equipment Name: ");
+        String name = input.nextLine();
+        boolean found = equipmentTree.searchByName(name);
+        if (!found) {
+            System.out.println("Equipment not found!");
+        }
+    }
+    static void sendBorrowingRequest(Student student) {
+        System.out.print("Enter Equipment ID: ");
+        int id = readInteger();
+        Equipment equipment = equipmentTree.searchByID(id);
+        if (equipment == null) {
+            System.out.println("Equipment not found!");
+            return;
+        }
+        if (!equipment.isIssuable()) {
+            System.out.println("This equipment is not in an issuable condition!");
+            return;
+        }
+        if (equipment.availableQuantity <= 0) {
+            System.out.println("No available quantity!");
+            return;
+        }
+        if (student.requests.hasActiveRequest(equipment.id)) {
+            System.out.println("You already have an active request for this equipment!");
+            return;
+        }
+        BorrowRequest request = new BorrowRequest(
+            requestCounter++,
+            1,
+            student,
+            equipment
+        );
+        // ======change 03=========
+        student.requests.add(request);
+        requestHeap.insert(request);
+
+          // Save borrowing request in MySQL
+        BorrowRequestDatabase.addRequest(request);
+
+        System.out.println("\nBorrowing request submitted successfully!");
+        System.out.println("Request ID: " + request.requestId);
+        System.out.println("Equipment: " + equipment.name);
+        System.out.println("Status: " + request.status);
+    }
+}
+class Student {
+    String id;
+    String name;
+    String email;
+    String password;
+    StudentRequestList requests;
+    PenaltyList penalties;
+    Student(String id, String name, String email, String password) {
+        this.id = id;
+        this.name = name;
+        this.email = email;
+        this.password = password;
+        this.requests = new StudentRequestList();
+        this.penalties = new PenaltyList();
+    }
+    void displayProfile(){
+        System.out.println("\n===== STUDENT PROFILE =====");
+        System.out.println("Student ID: " + id);
+        System.out.println("Name: " + name);
+        System.out.println("Email: " + email);
+        System.out.println("Total Penalty Amount: Rs. " + penalties.getTotalPenalty());
+    }
+}
+class EquipmentNode {
+    Equipment data;
+    EquipmentNode left;
+    EquipmentNode right;
+    int height;
+    EquipmentNode(Equipment data) {
+        this.data = data;
+        this.left = null;
+        this.right = null;
+        this.height = 1;
+    }
+}
+class StudentNode {
+    Student data;
+    StudentNode left;
+    StudentNode right;
+    StudentNode(Student data) {
+        this.data = data;
+        this.left = null;
+        this.right = null;
+    }
+}
+class HeapNode {
+    BorrowRequest data;
+    HeapNode left;
+    HeapNode right;
+    HeapNode parent;
+    HeapNode(BorrowRequest data) {
+        this.data = data;
+        this.left = null;
+        this.right = null;
+        this.parent = null;
+    }
+}
+class RequestNode {
+    BorrowRequest data;
+    RequestNode next;
+    RequestNode(BorrowRequest data) {
+        this.data = data;
+        this.next = null;
+    }
+}
+class PenaltyNode {
+    double amount;
+    String reason;
+    PenaltyNode next;
+    PenaltyNode(double amount, String reason) {
+        this.amount = amount;
+        this.reason = reason;
+        this.next = null;
+    }
+}
+class PenaltyList {
+    PenaltyNode head;
+    PenaltyNode tail;
+    PenaltyList() {
+        head = null;
+        tail = null;
+    }
+    void add(double amount, String reason) {
+        PenaltyNode newNode = new PenaltyNode(amount, reason);
+        if (head == null) {
+            head = newNode;
+            tail = newNode;
+            return;
+        }
+        tail.next = newNode;
+        tail = newNode;
+    }
+    double getTotalPenalty() {
+        return calculateTotal(head);
+    }
+    private double calculateTotal(PenaltyNode current) {
+        if (current == null) {
+            return 0;
+        }
+        return current.amount + calculateTotal(current.next);
+    }
+    void display() {
+        System.out.println("\n===== STUDENT PENALTIES =====");
+        if (head == null) {
+            System.out.println("No penalties found!");
+            return;
+        }
+        displayRecursive(head);
+        System.out.println("-------------------------");
+        System.out.println("Total Penalty: " + calculateTotal(head));
+    }
+    void displayRecursive(PenaltyNode current) {
+        if (current == null) {
+            return;
+        }
+        System.out.println("Reason: " + current.reason);
+        System.out.println("Amount: " + current.amount);
+        System.out.println("-------------------------");
+        displayRecursive(current.next);
+    }  
+}
+class StudentBST {
+    StudentNode root;
+    void insert(Student student) {
+        root = insertRecursive(root, student);
+    }
+    StudentNode insertRecursive(StudentNode node, Student student) {
+        if (node == null) {
+            return new StudentNode(student);
+        }
+        int comparison = student.id.compareTo(node.data.id);
+        if (comparison < 0) {
+            node.left = insertRecursive(node.left, student);
+        } else if (comparison > 0) {
+            node.right = insertRecursive(node.right, student);
+        }
+        return node;
+    }
+    Student search(String id) {
+        return searchRecursive(root, id);
+    }
+    Student searchRecursive(StudentNode node, String id) {
+        if (node == null) {
+            return null;
+        }
+        int comparison = id.compareTo(node.data.id);
+        if (comparison == 0) {
+            return node.data;
+        }
+        if (comparison < 0) {
+            return searchRecursive(node.left, id);
+        }
+        return searchRecursive(node.right, id);
+    }
+}
+class StudentRequestList {
+    RequestNode head;
+    RequestNode tail;
+    StudentRequestList() {
+        head = null;
+        tail = null;
+    }
+    void add(BorrowRequest request) {
+        RequestNode newNode = new RequestNode(request);
+        if (head == null) {
+            head = newNode;
+            tail = newNode;
+            return;
+        }
+        tail.next = newNode;
+        tail = newNode;
+    }
+    boolean hasActiveRequest(int equipmentID) {
+        return hasActiveRequestRecursive(head, equipmentID);
+    }
+    boolean hasActiveRequestRecursive(
+        RequestNode current,
+        int equipmentID
+    ) {
+        if (current == null) {
+            return false;
+        }
+        if (current.data.equipment.id == equipmentID
+            && (current.data.status.equals("PENDING")
+            || current.data.status.equals("APPROVED")
+            || current.data.status.equals("BORROWED"))) {
+            return true;
+        }
+        return hasActiveRequestRecursive(current.next, equipmentID);
+    }
+    BorrowRequest searchRequest(int requestID) {
+        return searchRequestRecursive(head, requestID);
+    }
+    BorrowRequest searchRequestRecursive(
+        RequestNode current,
+        int requestID
+    ) {
+        if (current == null) {
+            return null;
+        }
+        if (current.data.requestId == requestID) {
+            return current.data;
+        }
+        return searchRequestRecursive(current.next, requestID);
+    }
+    void displayStatus(String status) {
+        System.out.println("\n===== " + status + " REQUESTS =====");
+        boolean found = displayStatusRecursive(head, status);
+        if (!found) {
+            System.out.println("No " + status + " requests found!");
+        }
+    }
+    boolean displayStatusRecursive(
+        RequestNode current,
+        String status
+    ) {
+        if (current == null) {
+            return false;
+        }
+        boolean found = false;
+        if (current.data.status.equalsIgnoreCase(status)) {
+            current.data.display();
+            found = true;
+        }
+        boolean nextFound = displayStatusRecursive(current.next, status);
+        return found || nextFound;
+    }
+}
+class LabAssistantPortal {
+    private EquipmentAVL equipmentTree;
+    private RequestHeap requestHeap;
+    private java.util.Scanner input;
+    // A simple array is enough for keeping a small activity history.
+    private String[] activityHistory = new String[100];
+    private int historyCount = 0;
+    public LabAssistantPortal(EquipmentAVL equipmentTree,
+                              RequestHeap requestHeap,
+                              java.util.Scanner input) {
+        this.equipmentTree = equipmentTree;
+        this.requestHeap = requestHeap;
+        this.input = input;
+    }
+    public void run() {
+        int choice;
+        do {
+            System.out.println("\n===== LAB ASSISTANT PORTAL =====");
+            System.out.println("1. View all borrowing requests");
+            System.out.println("2. View pending requests");
+            System.out.println("3. Search request by ID");
+            System.out.println("4. View requests by priority (Heap)");
+            System.out.println("5. Approve request");
+            System.out.println("6. Reject request");
+            System.out.println("7. View equipment");
+            System.out.println("8. Issue approved request");
+            System.out.println("9. View activity history");
+            System.out.println("0. Back to main menu");
+            System.out.print("Enter choice: ");
+            choice = readInteger();
+            switch (choice) {
+                case 1:
+                    System.out.println("\n===== ALL BORROWING REQUESTS =====");
+                    displayAllRequests(requestHeap.root);
+                    break;
+                case 2:
+                    System.out.println("\n===== PENDING REQUESTS =====");
+                    displayRequestsByStatus(requestHeap.root, "PENDING");
+                    break;
+                case 3:
+                    searchRequest();
+                    break;
+                case 4:
+                    System.out.println("\n===== REQUESTS IN PRIORITY HEAP =====");
+                    requestHeap.displayAll();
+                    System.out.println("Note: The heap displays higher-priority requests above lower-priority ones.");
+                    break;
+                case 5:
+                    System.out.print("Enter Request ID: ");
+                    approveRequest(readInteger());
+                    break;
+                case 6:
+                    System.out.print("Enter Request ID: ");
+                    int requestId = readInteger();
+                    System.out.print("Enter reason for rejection: ");
+                    String reason = input.nextLine().trim();
+                    rejectRequest(requestId, reason);
+                    break;
+                case 7:
+                    System.out.println("\n===== EQUIPMENT DETAILS =====");
+                    displayEquipment(equipmentTree.root);
+                    break;
+                case 8:
+                    System.out.print("Enter approved Request ID: ");
+                    issueApprovedRequest(readInteger());
+                    break;
+                case 9:
+                    displayActivityHistory();
+                    break;
+                case 0:
+                    System.out.println("Returning to the main menu...");
+                    break;
+                default:
+                    System.out.println("Invalid choice. Try again.");
+            }
+        } while (choice != 0);
+    }
+    // Searches the existing heap. It does not create copies of requests.
+    public BorrowRequest searchRequestById(int requestId) {
+        return searchRequestRecursive(requestHeap.root, requestId);
+    }
+    private BorrowRequest searchRequestRecursive(HeapNode node, int requestId) {
+        if (node == null) {
+            return null;
+        }
+        if (node.data.requestId == requestId) {
+            return node.data;
+        }
+        BorrowRequest found = searchRequestRecursive(node.left, requestId);
+        if (found != null) {
+            return found;
+        }
+        return searchRequestRecursive(node.right, requestId);
+    }
+    private void displayAllRequests(HeapNode node) {
+        if (node == null) {
+            return;
+        }
+        node.data.display();
+        displayAllRequests(node.left);
+        displayAllRequests(node.right);
+    }
+    private void displayRequestsByStatus(HeapNode node, String status) {
+        if (node == null) {
+            return;
+        }
+        if (node.data.status.equalsIgnoreCase(status)) {
+            node.data.display();
+        }
+        displayRequestsByStatus(node.left, status);
+        displayRequestsByStatus(node.right, status);
+    }
+    public boolean approveRequest(int requestId) {
+        BorrowRequest request = searchRequestById(requestId);
+        if (request == null) {
+            System.out.println("Request not found.");
+            return false;
+        }
+        if (!request.status.equalsIgnoreCase("PENDING")) {
+            System.out.println("Only pending requests can be approved.");
+            return false;
+        }
+
+    // =====change 04 ========
+        request.status = "APPROVED";
+        BorrowRequestDatabase.updateStatus(requestId, "APPROVED");
+
+        addActivity("Request " + requestId + " from " + request.student.name + " was approved.");
+        System.out.println("Request approved successfully.");
+        return true;
+    }
+    public boolean rejectRequest(int requestId, String reason) {
+        BorrowRequest request = searchRequestById(requestId);
+        if (request == null) {
+            System.out.println("Request not found.");
+            return false;
+        }
+        if (!request.status.equalsIgnoreCase("PENDING")) {
+            System.out.println("Only pending requests can be rejected.");
+            return false;
+        }
+        if (reason == null || reason.trim().isEmpty()) {
+            System.out.println("Please provide a reason for rejection.");
+            return false;
+        }
+
+        //======change 05 =====
+        request.status = "REJECTED";
+        BorrowRequestDatabase.updateStatus(requestId, "REJECTED");
+
+        addActivity("Request " + requestId + " from " + request.student.name
+                + " was rejected. Reason: " + reason);
+        System.out.println("Request rejected successfully.");
+        return true;
+    }
+    public boolean issueApprovedRequest(int requestId) {
+        BorrowRequest request = searchRequestById(requestId);
+        if (request == null) {
+            System.out.println("Request not found.");
+            return false;
+        }
+        if (!request.status.equalsIgnoreCase("APPROVED")) {
+            System.out.println("Only approved requests can be issued.");
+            return false;
+        }
+        // The request already holds the shared Equipment object.
+        Equipment equipment = equipmentTree.searchByID(request.equipment.id);
+        if (equipment == null) {
+            System.out.println("Equipment record not found.");
+            return false;
+        }
+        if (!equipment.isIssuable()) {
+            System.out.println("This equipment is not in an issuable condition.");
+            return false;
+        }
+        if (equipment.availableQuantity <= 0) {
+            System.out.println("No available quantity for this equipment.");
+            return false;
+        }
+        equipment.availableQuantity--;
+
+        //=====change 06 ====
+        request.status = "BORROWED";
+        BorrowRequestDatabase.updateStatus(requestId, "BORROWED");
+
+        addActivity("Equipment " + equipment.name + " (ID: " + equipment.id
+                + ") was issued to " + request.student.name
+                + " against request " + requestId + ".");
+
+        System.out.println("Equipment issued successfully.");
+        return true;
+    }
+    private void searchRequest() {
+        System.out.print("Enter Request ID: ");
+        int id = readInteger();
+        BorrowRequest request = searchRequestById(id);
+        if (request == null) {
+            System.out.println("Request not found.");
+        } else {
+            request.display();
+        }
+    }
+    private void displayEquipment(EquipmentNode node) {
+        if (node == null) {
+            return;
+        }
+        displayEquipment(node.left);
+        node.data.display();
+        displayEquipment(node.right);
+    }
+
+    // ======change 07 ======
+    private void addActivity(String activity) { 
+
+    if (historyCount < activityHistory.length) {
+        activityHistory[historyCount] = activity;
+        historyCount++;
+    }
+
+    // Save activity permanently in MySQL
+    ActivityDatabase.addActivity(
+        activity,
+        "Lab Assistant"
+    );
+}
+
+    private void displayActivityHistory() {
+        System.out.println("\n===== ACTIVITY HISTORY =====");
+        if (historyCount == 0) {
+            System.out.println("No activity recorded yet.");
+            return;
+        }
+        for (int i = 0; i < historyCount; i++) {
+            System.out.println((i + 1) + ". " + activityHistory[i]);
+        }
+    }
+    private int readInteger() {
+        while (!input.hasNextInt()) {
+            System.out.print("Please enter a valid number: ");
+            input.nextLine();
+        }
+        int value = input.nextInt();
+        input.nextLine();
+        return value;
+    }
+}
+
+
+// ============================================================
+//            - ADMIN PORTAL
+// ============================================================
+
+class AdminPortal {
+
+    private EquipmentAVL equipmentTree;
+    private StudentBST studentTree;
+    private RequestHeap requestHeap;
+    private java.util.Scanner input;
+
+    private String[] adminUsernames = {"safdar", "faryal", "shahzaib"};
+    private String[] adminPasswords = {"0169", "0170", "0182"};
+
+    public AdminPortal(
+        EquipmentAVL equipmentTree,
+        StudentBST studentTree,
+        RequestHeap requestHeap,
+        java.util.Scanner input
+    ) {
+        this.equipmentTree = equipmentTree;
+        this.studentTree = studentTree;
+        this.requestHeap = requestHeap;
+        this.input = input;
+    }
+
+    public void run() {
+
+        System.out.println("\n===== ADMIN LOGIN =====");
+        System.out.print("Enter Admin Username: ");
+        String username = input.nextLine();
+
+        System.out.print("Enter Admin Password: ");
+        String password = input.nextLine();
+
+        boolean validAdmin = false;
+        for (int i = 0; i < adminUsernames.length; i++) {
+            if (username.equals(adminUsernames[i])
+                    && password.equals(adminPasswords[i])) {
+                validAdmin = true;
+                break;
+            }
+        }
+
+        if (!validAdmin) {
+            System.out.println("Invalid Admin Username or Password!");
+            return;
+        }
+
+        System.out.println("\nAdmin Login Successful!");
+
+        int choice;
+
+        do {
+            System.out.println("\n====================================");
+            System.out.println("          ADMIN PORTAL");
+            System.out.println("====================================");
+            System.out.println("1. Add Equipment");
+            System.out.println("2. Search Equipment by ID");
+            System.out.println("3. Search Equipment by Name");
+            System.out.println("4. View All Equipment");
+            System.out.println("5. Update Equipment");
+            System.out.println("6. View Students");
+            System.out.println("7. View Borrowing Requests");
+            System.out.println("0. Logout");
+            System.out.print("Enter choice: ");
+
+            choice = readInteger();
+
+            switch (choice) {
+                case 1:
+                    addEquipment();
+                    break;
+                case 2:
+                    searchEquipmentByID();
+                    break;
+                case 3:
+                    searchEquipmentByName();
+                    break;
+                case 4:
+                    viewAllEquipment();
+                    break;
+                case 5:
+                    updateEquipment();
+                    break;
+                case 6:
+                    viewStudents();
+                    break;
+                case 7:
+                    viewRequests();
+                    break;
+                case 0:
+                    System.out.println("Returning to the Main Menu and logout from Admin portal ");
+                    break;
+                default:
+                    System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+    private int readInteger() {
+        while (!input.hasNextInt()) {
+            System.out.print("Enter a valid number: ");
+            input.nextLine();
+        }
+        int value = input.nextInt();
+        input.nextLine();
+        return value;
+    }
+
+    private void addEquipment() {
+        System.out.println("\n ADD NEW EQUIPMENT ");
+
+        System.out.print("Enter Equipment ID: ");
+        int id = readInteger();
+
+        Equipment existing = equipmentTree.searchByID(id);
+        if (existing != null) {
+            System.out.println("Equipment with this ID already exists!");
+            return;
+        }
+
+        System.out.print("Enter Equipment Name: ");
+        String name = input.nextLine();
+
+        System.out.print("Enter Category: ");
+        String category = input.nextLine();
+
+        System.out.print("Enter Total Quantity: ");
+        int totalQuantity = readInteger();
+
+        System.out.print("Enter Available Quantity: ");
+        int availableQuantity = readInteger();
+
+        if (totalQuantity < 0
+                || availableQuantity < 0
+                || availableQuantity > totalQuantity) {
+            System.out.println("Invalid quantity!");
+            return;
+        }
+
+        System.out.print("Enter Condition: ");
+        String condition = input.nextLine().toUpperCase();
+
+        System.out.print("Enter Location: ");
+        String location = input.nextLine();
+
+        System.out.print("Enter Description: ");
+        String description = input.nextLine();
+
+        Equipment equipment = new Equipment(
+            id,
+            name,
+            category,
+            totalQuantity,
+            availableQuantity,
+            condition,
+            location,
+            description
+        );
+
+        equipmentTree.insert(equipment);
+
+        // save equipment data in database,,=== change 08 ====
+
+        EquipmentDatabase.addEquipment(equipment);
+        ActivityDatabase.addActivity(
+            "Admin added equipment: " + equipment.name + " (ID: " + equipment.id + ")",
+            "Admin"
+        );
+
+        System.out.println("\nEquipment added successfully!");
+        System.out.println("Equipment ID: " + id);
+        System.out.println("Equipment Name: " + name);
+    }
+
+    private void searchEquipmentByID() {
+        System.out.println("\n===== SEARCH EQUIPMENT =====");
+        System.out.print("Enter Equipment ID: ");
+        int id = readInteger();
+
+        Equipment equipment = equipmentTree.searchByID(id);
+        if (equipment == null) {
+            System.out.println("Equipment not found!");
+        } else {
+            System.out.println("\nEquipment Found:");
+            equipment.display();
+        }
+    }
+
+    private void searchEquipmentByName() {
+        System.out.println("\n===== SEARCH EQUIPMENT BY NAME =====");
+        System.out.print("Enter Equipment Name: ");
+        String name = input.nextLine();
+
+        boolean found = equipmentTree.searchByName(name);
+        if (!found) {
+            System.out.println("No equipment found with this name.");
+        }
+    }
+
+    private void viewAllEquipment() {
+        System.out.println("\n===== ALL EQUIPMENT =====");
+        displayAllEquipment(equipmentTree.root);
+    }
+
+    private void displayAllEquipment(EquipmentNode node) {
+        if (node == null) {
+            return;
+        }
+        displayAllEquipment(node.left);
+        node.data.display();
+        displayAllEquipment(node.right);
+    }
+
+    private void updateEquipment() {
+        System.out.println("\n===== UPDATE EQUIPMENT =====");
+        System.out.print("Enter Equipment ID: ");
+        int id = readInteger();
+
+        Equipment equipment = equipmentTree.searchByID(id);
+        if (equipment == null) {
+            System.out.println("Equipment not found!");
+            return;
+        }
+
+        System.out.println("\n===== CURRENT INFORMATION =====");
+        equipment.display();
+
+        System.out.println("\n===== ENTER NEW INFORMATION =====");
+
+        System.out.print("Enter New Name: ");
+        String name = input.nextLine();
+
+        System.out.print("Enter New Category: ");
+        String category = input.nextLine();
+
+        System.out.print("Enter New Total Quantity: ");
+        int totalQuantity = readInteger();
+
+        System.out.print("Enter New Available Quantity: ");
+        int availableQuantity = readInteger();
+
+        if (totalQuantity < 0
+                || availableQuantity < 0
+                || availableQuantity > totalQuantity) {
+            System.out.println("Invalid quantity!");
+            return;
+        }
+
+        System.out.print("Enter New Condition: ");
+        String condition = input.nextLine().toUpperCase();
+
+        System.out.print("Enter New Location: ");
+        String location = input.nextLine();
+
+        System.out.print("Enter New Description: ");
+        String description = input.nextLine();
+
+        equipment.name = name;
+        equipment.category = category;
+        equipment.totalQuantity = totalQuantity;
+        equipment.availableQuantity = availableQuantity;
+        equipment.condition = condition;
+        equipment.location = location;
+        equipment.description = description;
+
+         // Update equipment in MySQL
+        EquipmentDatabase.updateEquipment(equipment);
+
+        System.out.println("\nEquipment updated successfully!");
+    }
+
+    private void viewStudents() {
+        System.out.println("\n===== REGISTERED STUDENTS =====");
+
+        if (studentTree.root == null) {
+            System.out.println("No students registered!");
+            return;
+        }
+
+        displayStudents(studentTree.root);
+    }
+
+    private void displayStudents(StudentNode node) {
+        if (node == null) {
+            return;
+        }
+
+        displayStudents(node.left);
+
+        System.out.println("--------------------------------");
+        System.out.println("Student ID: " + node.data.id);
+        System.out.println("Student Name: " + node.data.name);
+        System.out.println("Student Email: " + node.data.email);
+
+        displayStudents(node.right);
+    }
+
+    private void viewRequests() {
+        System.out.println("\n===== BORROWING REQUESTS =====");
+
+        if (requestHeap.root == null) {
+            System.out.println("No borrowing requests!");
+            return;
+        }
+
+        displayRequests(requestHeap.root);
+    }
+
+    private void displayRequests(HeapNode node) {
+        if (node == null) {
+            return;
+        }
+
+        node.data.display();
+        displayRequests(node.left);
+        displayRequests(node.right);
+    }
+}
+

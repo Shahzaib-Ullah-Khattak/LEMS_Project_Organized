@@ -1,0 +1,7 @@
+Run these commands from the LEMS_Project_Organized folder in PowerShell:
+
+$jar = "lib\mysql-connector-j.jar"
+javac -cp ".;$jar" -d build src\*.java
+java -cp "build;$jar" MainLEMS
+
+Before running, place the MySQL Connector/J JAR in lib and name it mysql-connector-j.jar.
