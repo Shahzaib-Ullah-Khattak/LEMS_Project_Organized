@@ -1,13 +1,13 @@
 
 
 
-## 🧰 Technologies Used
+## Group Members
 
-| Technology | Purpose |
+| CMS ID  | Name |
 |---|---|
-| Java | Core application development |
-| Java Swing | Desktop GUI |
-| MySQL 8.4 | Database |
+| 023-25-0182 | Shahzaib Ullah Khattak |
+| 023-25-0168 | Muhammad Safdar |
+|023-25-01--  |Faryal Channa |
 
 ---
 
