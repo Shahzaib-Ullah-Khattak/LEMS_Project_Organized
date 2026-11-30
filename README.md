@@ -1,4 +1,17 @@
 
+
+
+## 🧰 Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Java | Core application development |
+| Java Swing | Desktop GUI |
+| MySQL 8.4 | Database |
+
+---
+
+
 # 🧪 Laboratory Equipment Management System (LEMS)
 
 A Java Swing-based desktop application designed to manage laboratory equipment, inventory, borrowing requests, returns, maintenance, and user activities efficiently.
