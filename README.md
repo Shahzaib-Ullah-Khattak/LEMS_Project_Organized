@@ -1,60 +1,315 @@
-# Laboratory Equipment Management System (LEMS)
 
-A Java + MySQL console application for managing students, laboratory equipment, borrowing requests, penalties, and activity history.
+# 🧪 Laboratory Equipment Management System (LEMS)
 
-## Project layout
+A Java Swing-based desktop application designed to manage laboratory equipment, inventory, borrowing requests, returns, maintenance, and user activities efficiently.
 
-- `src/` — each Java class is stored in its own `.java` file.
-- `database/lems_db_schema.sql` — database schema matching the SQL queries used by the Java source.
-- `database/sample_data.sql` — optional demonstration records for a fresh database.
-- `lib/` — place the MySQL Connector/J `.jar` here.
-- `RUN.bat` — Windows compile-and-run helper.
-- `RUN_WITH_POWERSHELL.txt` — equivalent PowerShell commands.
+Developed as an academic semester project at **Sukkur IBA University, Pakistan**.
 
-## Requirements
+---
 
-1. JDK installed (includes `javac` and `java`).
-2. MySQL Server and MySQL Workbench (or another MySQL client).
-3. MySQL Connector/J. Copy the connector `.jar` into `lib/` and rename it to `mysql-connector-j.jar`.
+## 📌 Project Overview
 
-## Database setup
+The Laboratory Equipment Management System (LEMS) digitizes laboratory operations by replacing manual equipment records and borrowing procedures with a centralized management system.
 
-1. Open MySQL Workbench and open `database/lems_db_schema.sql`.
-2. Execute the script. It creates `lems_db` and the six tables expected by this Java version.
-3. If you need demonstration records on a fresh database, execute `database/sample_data.sql` after the schema.
-4. If you already have your working `lems_db` populated, do not run the optional sample data again unless you want those demo records. The sample script uses `INSERT IGNORE` for the main ID-based tables, but optional auto-ID records are guarded by simple checks.
+The system supports three user roles:
 
-**Important:** The older `Laboratory_Equipment_Management_Database.sql` file in the project history describes a different schema (`users`, `labs`, `borrowing_requests`, etc.). It does not match this Java program and is intentionally not included as the setup script.
+- **Admin** – Manages users, laboratories, equipment, and reports.
+- **Lab Assistant** – Manages inventory, borrowing requests, equipment issuance, returns, and maintenance.
+- **Student** – Browses equipment, submits borrowing requests, tracks issued equipment, and views penalties.
 
-## Configure MySQL login
+## ✨ Features
 
-Open `src/DatabaseConnection.java` and confirm these values match your local MySQL setup:
+### 🔐 Authentication & Security
+- Secure login and student registration.
+- Email OTP verification.
+- Role-based access control.
+- PBKDF2 password hashing.
+- Account status management.
 
-- Database: `lems_db`
-- Username: `root`
-- Password: currently set to `12345` in the source you supplied
+### 👨‍💼 Admin Dashboard
+- User management (Admin, Lab Assistant, Student).
+- Laboratory management.
+- Equipment management.
+- Laboratory assignments.
+- Dashboard statistics.
+- Reports with date-range filtering.
+- Account activation and deactivation.
 
-Change the password in `DatabaseConnection.java` if your MySQL root password is different. Avoid sharing a real password in a public submission.
+### 🧑‍🔬 Lab Assistant Dashboard
+- Manage assigned laboratories.
+- View equipment inventory.
+- Review student borrowing requests.
+- Approve or reject requests.
+- Issue equipment to students.
+- Process equipment returns.
+- Report and manage maintenance requests.
 
-## Run on Windows
+### 🎓 Student Dashboard
+- Browse available equipment.
+- Submit borrowing requests.
+- Select borrowing quantity and priority.
+- Track request status.
+- View issued equipment.
+- View return history.
+- View outstanding penalties.
+- Receive notifications.
+- Update profile information and profile photo.
 
-1. Put the MySQL Connector/J `.jar` in `lib/` and name it `mysql-connector-j.jar`.
-2. Double-click `RUN.bat`, or run it from the project folder.
-3. The script compiles every `.java` file in `src/` and starts `MainLEMS`.
+### 📦 Equipment Management
+Equipment conditions:
+- New
+- Excellent
+- Good
+- Fair
+- Damaged
+- Under Maintenance
 
-## Run from PowerShell
+### 💰 Automatic Penalty Management
+- Standard borrowing period: 10 days.
+- Automatic late-return penalty calculation.
+- Late fee: PKR 50 per day.
+- Track unpaid, paid, and waived penalties.
 
-From the project root folder:
+### 🛠️ Maintenance Management
+- Report damaged equipment.
+- Track maintenance requests.
+- Update maintenance status.
+- Monitor equipment under maintenance.
 
-```powershell
-$jar = "lib\mysql-connector-j.jar"
-javac -cp ".;$jar" src\*.java
-java -cp ".;src;$jar" MainLEMS
+---
+
+## 🧰 Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Java | Core application development |
+| Java Swing | Desktop GUI |
+| MySQL 8.4 | Database |
+| Railway | Cloud database hosting |
+| JDBC | Database connectivity |
+| Maven | Project and dependency management |
+| MySQL Connector/J 9.6.0 | Database driver |
+| Jakarta Mail | Email OTP verification |
+| PBKDF2 | Password security |
+| JDK 17+ | Java development |
+| jpackage | Windows application packaging |
+
+---
+
+## 🏗️ System Architecture
+
+```text
+       LEMS Desktop Application
+                  |
+          Java Swing UI
+                  |
+             Service Layer
+                  |
+               DAO Layer
+                  |
+              JDBC Layer
+                  |
+             MySQL Database
+                  |
+                Railway
 ```
 
-## Notes
+---
 
-- `MainLEMS` is the entry point.
-- The source files are split into separate classes without intentionally changing their logic.
-- Database records are loaded into the in-memory data structures when the application starts. Restart the application after making direct database changes in Workbench.
-- The MySQL connector JAR is not bundled; add the connector file you already downloaded to `lib/`.
+## 👥 User Roles
+
+| Role | Responsibilities |
+|---|---|
+| ADMIN | User, laboratory, equipment, and system management |
+| LAB_ASSISTANT | Inventory, borrowing, issuing, returns, and maintenance |
+| STUDENT | Equipment browsing, borrowing requests, and personal records |
+
+---
+
+## 📋 Main Business Rules
+
+- Students can register through the self-registration process.
+- Email OTP verification is required during registration.
+- Borrowing requests require approval.
+- The standard borrowing period is 10 days.
+- A penalty of PKR 50 is charged per overdue day.
+- Damaged and under-maintenance equipment is not added back to available inventory.
+- The last active administrator cannot be deactivated.
+- Users can only access features permitted by their roles.
+
+---
+
+## 🗄️ Database
+
+LEMS uses MySQL 8.4 as its relational database management system.
+
+The database manages:
+
+- User accounts and authentication.
+- Laboratories.
+- Equipment and inventory.
+- Laboratory assignments.
+- Borrowing requests.
+- Issued equipment and returns.
+- Maintenance records.
+- Student penalties.
+- Notifications.
+- System settings.
+
+The application supports a Railway-hosted MySQL database for centralized data access.
+
+---
+
+## 📁 Project Structure
+
+```text
+LEMS/
+│
+├── src/
+│   └── main/
+│       └── java/
+│           └── com/
+│               └── lems/
+│                   ├── config/
+│                   ├── dao/
+│                   ├── model/
+│                   ├── service/
+│                   ├── ui/
+│                   ├── util/
+│                   └── LEMSApplication.java
+│
+├── config/
+├── installer/
+├── pom.xml
+├── LEMS_Railway_Database_Final.sql
+└── README.md
+```
+
+---
+
+## ⚙️ Installation & Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Shahzaib-Ullah-Khattak/Semester-3-Project.git
+```
+
+### 2. Configure the Database
+
+Create a MySQL database and import:
+
+```text
+LEMS_Railway_Database_Final.sql
+```
+
+Configure your database credentials in:
+
+```text
+config/db.properties
+```
+
+Example:
+
+```properties
+db.url=jdbc:mysql://HOST:PORT/DATABASE
+db.username=YOUR_USERNAME
+db.password=YOUR_PASSWORD
+```
+
+### 3. Configure Email
+
+Configure SMTP credentials in:
+
+```text
+config/email.properties
+```
+
+### 4. Build the Project
+
+Make sure Java and Maven are installed.
+
+```bash
+mvn clean package
+```
+
+### 5. Run the Application
+
+Main class:
+
+```text
+com.lems.LEMSApplication
+```
+
+---
+
+## 🖥️ Windows Installer
+
+The application can be packaged as a Windows desktop application using Java `jpackage`.
+
+Installer features:
+
+- Windows installation wizard.
+- Desktop shortcut.
+- Application launcher.
+- Bundled Java runtime.
+- Per-user installation support.
+
+**Note:** The target computer must have access to a correctly configured MySQL database and email service. Database configuration must also be provided securely.
+
+---
+
+## 🔒 Security
+
+- PBKDF2-based password hashing.
+- Salt-based password protection.
+- Email OTP verification.
+- Role-based authorization.
+- External database configuration.
+- Protected administrative operations.
+
+---
+
+## 🎯 Project Objectives
+
+1. Digitize laboratory equipment management.
+2. Reduce manual record-keeping.
+3. Improve equipment tracking and accountability.
+4. Automate borrowing and return management.
+5. Implement automatic late-return penalties.
+6. Improve maintenance tracking.
+7. Provide secure role-based access.
+
+---
+
+## 🚀 Future Enhancements
+
+- QR code-based equipment identification.
+- Advanced analytics and reporting.
+- Equipment usage history.
+- Enhanced notification system.
+- Inventory forecasting.
+
+---
+
+## 👨‍💻 Project Information
+
+| Detail | Information |
+|---|---|
+| Project Name | Laboratory Equipment Management System (LEMS) |
+| Institution | Sukkur IBA University |
+| Department | Computer Science |
+| Project Type | Academic Semester Project |
+| Language | Java |
+| Database | MySQL |
+| Platform | Windows Desktop |
+
+---
+
+## 📄 License
+
+This project was developed for academic and educational purposes.
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
