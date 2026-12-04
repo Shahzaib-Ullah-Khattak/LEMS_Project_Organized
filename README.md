@@ -319,6 +319,14 @@ Installer features:
 
 ---
 
+### 5. Run the Application
+
+```
+https://1drv.ms/v/c/AAE0FCADCFD87B0C/IQAloqPRWEgpQKqXPkyvfZQYAbadxp2vHXbthB-DnCxJFBM?e=8eQO4b
+```
+
+---
+
 ## 📄 License
 
 This project was developed for academic and educational purposes.
